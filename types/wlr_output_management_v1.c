@@ -939,6 +939,7 @@ static bool manager_update_head(struct wlr_output_manager_v1 *manager,
 
 	// If  a mode was added to wlr_output.modes we need to add the new mode
 	// to the wlr_output_head
+	bool modes_added = false;
 	struct wlr_output_mode *mode;
 	wl_list_for_each(mode, &head->state.output->modes, link) {
 		struct wl_resource *resource;
@@ -954,6 +955,7 @@ static bool manager_update_head(struct wlr_output_manager_v1 *manager,
 				}
 			}
 			if (!found) {
+				modes_added = true;
 				head_send_mode(head, resource, mode);
 			}
 		}
@@ -980,7 +982,8 @@ static bool manager_update_head(struct wlr_output_manager_v1 *manager,
 		}
 	}
 
-	return state != 0;
+	// New modes need a done event too, or clients never apply them
+	return state != 0 || modes_added;
 }
 
 void wlr_output_manager_v1_set_configuration(
