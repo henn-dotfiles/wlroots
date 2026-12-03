@@ -40,9 +40,10 @@ static bool output_test(struct wlr_output *wlr_output,
 		return false;
 	}
 
-	if (state->committed & WLR_OUTPUT_STATE_MODE) {
-		assert(state->mode_type == WLR_OUTPUT_STATE_MODE_CUSTOM);
-	}
+	/*
+	 * Fixed modes are fine too: the compositor may give a headless output
+	 * a list of modes (e.g. a virtual display that mirrors a real one).
+	 */
 
 	if (state->committed & WLR_OUTPUT_STATE_LAYERS) {
 		for (size_t i = 0; i < state->layers_len; i++) {
@@ -63,7 +64,9 @@ static bool output_commit(struct wlr_output *wlr_output,
 	}
 
 	if (state->committed & WLR_OUTPUT_STATE_MODE) {
-		output_update_refresh(output, state->custom_mode.refresh);
+		output_update_refresh(output,
+			state->mode_type == WLR_OUTPUT_STATE_MODE_FIXED ?
+			state->mode->refresh : state->custom_mode.refresh);
 	}
 
 	if (output_pending_enabled(wlr_output, state)) {
