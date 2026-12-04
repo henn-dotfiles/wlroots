@@ -1,12 +1,18 @@
-# wlroots 0.20.2 (henn)
+# wlroots master (henn)
 
 This is upstream [wlroots](https://gitlab.freedesktop.org/wlroots/wlroots)
-0.20.2 with local patches. Each patch lives on its own `henn/<name>` branch,
-and `henn/main` merges all of them on top of the upstream release.
+master (0.21.0-dev) with local patches. Each patch lives on its own
+`henn/<name>` branch, and `henn/main` merges all of them on top of upstream
+master.
 
 | Branch | Patch |
 |---|---|
 | `henn/fractional-snap` | Fractional-scale 1px blur fix |
+| `henn/headless-fixed-modes` | Headless outputs accept fixed modes; output management announces added modes |
+
+`henn/output-mgmt-custom-mode` (send a custom mode to clients when a
+mode-less head is enabled) was dropped: upstream merged the same change as
+5de9e1a9.
 
 ## henn/fractional-snap
 
@@ -17,43 +23,47 @@ difference is 1px or less and the output is not rotated.
 
 The change is in `types/scene/wlr_scene.c`.
 
+## henn/headless-fixed-modes
+
+A compositor can fill a headless output's mode list, for example to make a
+virtual display offer the modes of the device it streams to. The headless
+backend now accepts a fixed mode from that list instead of asserting on it,
+and uses its refresh rate for the frame timer.
+
+`manager_update_head()` in output-management-v1 sent new modes to clients
+but reported no change, so no `done` event followed and clients kept the old
+mode list. It now reports a change when modes were added.
+
 This tree is used with the [henn-dotfiles/labwc](https://github.com/henn-dotfiles/labwc)
-fork (labwc 0.20.3).
+fork (labwc master, branch `henn/wlroots-0.21`).
 
 ## Build
 
-Install into a private prefix so it does not replace the system wlroots:
+wlroots master needs libdrm >= 2.4.134 and wayland-protocols >= 1.48. The
+[henn-dotfiles/desktop](https://github.com/henn-dotfiles/desktop) installer
+builds both into `/opt/henn` and then this tree:
 
 ```sh
-git clone -b henn/main https://github.com/henn-dotfiles/wlroots.git
-cd wlroots
-meson setup build --prefix="$HOME/.local/opt/wlroots-0.20-patched" --libdir=lib \
-  --buildtype=release -Dexamples=false
+export PKG_CONFIG_PATH=/opt/henn/lib/pkgconfig:/opt/henn/share/pkgconfig
+meson setup build --prefix=/opt/henn --libdir=lib --buildtype=release \
+  -Dexamples=false -Dxwayland=enabled -Dc_link_args=-Wl,-rpath,/opt/henn/lib
 ninja -C build
-ninja -C build install
+sudo ninja -C build install
 ```
 
-Build labwc against it:
-
-```sh
-PKG_CONFIG_PATH="$HOME/.local/opt/wlroots-0.20-patched/lib/pkgconfig" \
-  meson setup build -Dc_link_args="-Wl,-rpath,$HOME/.local/opt/wlroots-0.20-patched/lib"
-ninja -C build
-```
-
-The labwc binary then loads this wlroots through its rpath. Check with
-`ldd build/labwc | grep wlroots`.
+The rpath makes wlroots load the libdrm in `/opt/henn/lib` instead of the
+older system one. labwc is built against it the same way and finds it
+through its own rpath (`ldd labwc | grep wlroots`).
 
 ## Updating
 
-To move to a newer wlroots release, rebase each patch branch onto the new tag,
-then rebuild `henn/main` from the tag and merge the patch branches again:
+Rebase `henn/main`, with its merges, onto the new upstream master. That moves
+every `henn/*` branch with it:
 
 ```sh
-git fetch https://gitlab.freedesktop.org/wlroots/wlroots.git --tags
-git rebase --onto <new-tag> 0.20.2 henn/fractional-snap
-git checkout -B henn/main <new-tag>
-git merge --no-ff henn/fractional-snap
+git fetch upstream
+git rebase --rebase-merges --update-refs --onto upstream/master <old-base> henn/main
 ```
 
-Then add this file back to `henn/main`.
+A branch whose change landed upstream ends up empty: delete it and drop it
+from this file.
