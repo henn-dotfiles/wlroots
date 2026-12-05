@@ -47,3 +47,8 @@ benchmark(
 	executable('bench-render-pass', 'bench_render_pass.c', dependencies: wlroots),
 	timeout: 30,
 )
+
+test(
+	'cursor_mirror',
+	executable('test-cursor-mirror', 'test_cursor_mirror.c', dependencies: wlroots),
+)
