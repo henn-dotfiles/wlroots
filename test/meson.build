@@ -63,3 +63,8 @@ test(
 		include_directories: wlr_inc,
 	),
 )
+
+test(
+	'scene_clip',
+	executable('test-scene-clip', 'test_scene_clip.c', dependencies: wlroots),
+)

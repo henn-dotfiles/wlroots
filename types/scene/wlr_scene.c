@@ -1972,6 +1972,19 @@ void wlr_scene_output_set_passive(struct wlr_scene_output *scene_output,
 	scene_output_update_geometry(scene_output, false);
 }
 
+void wlr_scene_output_set_clip(struct wlr_scene_output *scene_output,
+		const struct wlr_box *clip) {
+	bool has_clip = clip != NULL;
+	if (scene_output->has_clip == has_clip &&
+			(!has_clip || wlr_box_equal(&scene_output->clip, clip))) {
+		return;
+	}
+
+	scene_output->has_clip = has_clip;
+	scene_output->clip = has_clip ? *clip : (struct wlr_box){0};
+	scene_output_damage_whole(scene_output);
+}
+
 static bool scene_node_invisible(struct wlr_scene_node *node) {
 	if (node->type == WLR_SCENE_NODE_TREE) {
 		return true;
@@ -2472,9 +2485,15 @@ bool wlr_scene_output_build_state(struct wlr_scene_output *scene_output,
 		.fractional_scale = floor(render_data.scale) != render_data.scale,
 	};
 
+	if (scene_output->has_clip) {
+		wlr_box_intersection(&list_con.box, &list_con.box, &scene_output->clip);
+	}
+
 	list_con.render_list->size = 0;
-	scene_nodes_in_box(&scene_output->scene->tree.node, &list_con.box,
-		construct_render_list_iterator, &list_con);
+	if (!wlr_box_empty(&list_con.box)) {
+		scene_nodes_in_box(&scene_output->scene->tree.node, &list_con.box,
+			construct_render_list_iterator, &list_con);
+	}
 	array_realloc(list_con.render_list, list_con.render_list->size);
 
 	struct render_list_entry *list_data = list_con.render_list->data;
@@ -2530,6 +2549,7 @@ bool wlr_scene_output_build_state(struct wlr_scene_output *scene_output,
 	// - Damage highlight debugging is not enabled
 	enum scene_direct_scanout_result scanout_result = SCANOUT_INELIGIBLE;
 	if (options->color_transform == NULL && !render_gamma_lut && list_len == 1
+			&& !scene_output->has_clip
 			&& debug_damage != WLR_SCENE_DEBUG_DAMAGE_HIGHLIGHT) {
 		scanout_result = scene_entry_try_direct_scanout(&list_data[0], state, &render_data);
 	}
@@ -2625,6 +2645,17 @@ bool wlr_scene_output_build_state(struct wlr_scene_output *scene_output,
 	pixman_region32_init(&background);
 	pixman_region32_copy(&background, &render_data.damage);
 
+	// The clip box in buffer coordinates; nothing is drawn outside of it
+	pixman_region32_t clip;
+	pixman_region32_init(&clip);
+	if (scene_output->has_clip) {
+		pixman_region32_union_rect(&clip, &clip,
+			scene_output->clip.x - scene_output->x,
+			scene_output->clip.y - scene_output->y,
+			scene_output->clip.width, scene_output->clip.height);
+		logical_to_buffer_coords(&clip, &render_data, false);
+	}
+
 	// Cull areas of the background that are occluded by opaque regions of
 	// scene nodes above. Those scene nodes will just render atop having us
 	// never see the background.
@@ -2644,6 +2675,10 @@ bool wlr_scene_output_build_state(struct wlr_scene_output *scene_output,
 
 			pixman_region32_translate(&opaque, -scene_output->x, -scene_output->y);
 			logical_to_buffer_coords(&opaque, &render_data, false);
+			if (scene_output->has_clip) {
+				// Clipped parts of a node aren't drawn: keep the background there
+				pixman_region32_intersect(&opaque, &opaque, &clip);
+			}
 			pixman_region32_subtract(&background, &background, &opaque);
 			pixman_region32_fini(&opaque);
 		}
@@ -2663,6 +2698,11 @@ bool wlr_scene_output_build_state(struct wlr_scene_output *scene_output,
 		.clip = &background,
 	});
 	pixman_region32_fini(&background);
+
+	if (scene_output->has_clip) {
+		pixman_region32_intersect(&render_data.damage, &render_data.damage, &clip);
+	}
+	pixman_region32_fini(&clip);
 
 	for (int i = list_len - 1; i >= 0; i--) {
 		struct render_list_entry *entry = &list_data[i];
