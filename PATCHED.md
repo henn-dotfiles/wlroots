@@ -10,6 +10,7 @@ master.
 | `henn/fractional-snap` | Fractional-scale 1px blur fix |
 | `henn/headless-fixed-modes` | Headless outputs accept fixed modes; output management announces added modes |
 | `henn/cursor-mirror` | `wlr_cursor_add_mirror_output()`: draw the cursor on an output outside the layout |
+| `henn/scene-passive-output` | `wlr_scene_output_set_passive()`: a scene output that renders but isn't a surface's output |
 
 `henn/output-mgmt-custom-mode` (send a custom mode to clients when a
 mode-less head is enabled) was dropped: upstream merged the same change as
@@ -47,6 +48,18 @@ output is destroyed, joins the layout or the layout is detached.
 
 The change is in `types/wlr_cursor.c`, with a test in
 `test/test_cursor_mirror.c`.
+
+## henn/scene-passive-output
+
+A mirror output's scene output covers the same area as the output it
+mirrors. Scene buffers count every output that covers them, and on a tie
+the later output becomes the primary one, so surfaces would take the
+mirror's scale and frame timing. `wlr_scene_output_set_passive()` keeps a
+scene output rendering while buffers ignore it: no enter/leave, never the
+primary output, no frame done.
+
+The change is in `types/scene/wlr_scene.c`, with a test in
+`test/test_scene_passive.c`.
 
 This tree is used with the [henn-dotfiles/labwc](https://github.com/henn-dotfiles/labwc)
 fork (labwc master, branch `henn/wlroots-0.21`).
