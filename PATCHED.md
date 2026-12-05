@@ -9,6 +9,7 @@ master.
 |---|---|
 | `henn/fractional-snap` | Fractional-scale 1px blur fix |
 | `henn/headless-fixed-modes` | Headless outputs accept fixed modes; output management announces added modes |
+| `henn/cursor-mirror` | `wlr_cursor_add_mirror_output()`: draw the cursor on an output outside the layout |
 
 `henn/output-mgmt-custom-mode` (send a custom mode to clients when a
 mode-less head is enabled) was dropped: upstream merged the same change as
@@ -33,6 +34,19 @@ and uses its refresh rate for the frame timer.
 `manager_update_head()` in output-management-v1 sent new modes to clients
 but reported no change, so no `done` event followed and clients kept the old
 mode list. It now reports a change when modes were added.
+
+## henn/cursor-mirror
+
+`wlr_cursor` only draws on outputs in its layout. labwc mirrors an output by
+taking it out of the layout and rendering another output's area on it, so
+the cursor needs a way onto that output. `wlr_cursor_add_mirror_output()`
+creates an output cursor there, placed at the layout position minus the
+mirrored area's origin. It follows the cursor image like the other output
+cursors, and the cursor can't move onto the mirror. It is dropped when the
+output is destroyed, joins the layout or the layout is detached.
+
+The change is in `types/wlr_cursor.c`, with a test in
+`test/test_cursor_mirror.c`.
 
 This tree is used with the [henn-dotfiles/labwc](https://github.com/henn-dotfiles/labwc)
 fork (labwc master, branch `henn/wlroots-0.21`).
