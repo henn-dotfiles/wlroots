@@ -243,6 +243,7 @@ struct wlr_scene_output {
 		pixman_region32_t pending_commit_damage;
 
 		uint8_t index;
+		bool passive;
 
 		/**
 		 * When scanout is applicable, we increment this every time a frame is rendered until
@@ -597,6 +598,15 @@ void wlr_scene_output_destroy(struct wlr_scene_output *scene_output);
  */
 void wlr_scene_output_set_position(struct wlr_scene_output *scene_output,
 	int lx, int ly);
+/**
+ * Make the output passive or not. A passive output still renders the part of
+ * the scene it covers, but buffers and surfaces don't count it as one of
+ * their outputs: it gets no enter/leave, is never their primary output and
+ * sends no frame done. Use it for an output that mirrors another one, so
+ * surfaces keep the scale and frame timing of the output they are really on.
+ */
+void wlr_scene_output_set_passive(struct wlr_scene_output *scene_output,
+	bool passive);
 
 struct wlr_scene_output_state_options {
 	struct wlr_scene_timer *timer;

@@ -47,3 +47,14 @@ benchmark(
 	executable('bench-render-pass', 'bench_render_pass.c', dependencies: wlroots),
 	timeout: 30,
 )
+
+test(
+	'scene_passive',
+	executable(
+		'test-scene-passive',
+		'test_scene_passive.c',
+		link_with: lib_wlr_internal,
+		dependencies: wlr_deps,
+		include_directories: wlr_inc,
+	),
+)
