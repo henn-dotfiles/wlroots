@@ -47,3 +47,8 @@ benchmark(
 	executable('bench-render-pass', 'bench_render_pass.c', dependencies: wlroots),
 	timeout: 30,
 )
+
+test(
+	'scene_clip',
+	executable('test-scene-clip', 'test_scene_clip.c', dependencies: wlroots),
+)

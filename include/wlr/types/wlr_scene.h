@@ -243,6 +243,8 @@ struct wlr_scene_output {
 		pixman_region32_t pending_commit_damage;
 
 		uint8_t index;
+		bool has_clip;
+		struct wlr_box clip;
 
 		/**
 		 * When scanout is applicable, we increment this every time a frame is rendered until
@@ -597,6 +599,14 @@ void wlr_scene_output_destroy(struct wlr_scene_output *scene_output);
  */
 void wlr_scene_output_set_position(struct wlr_scene_output *scene_output,
 	int lx, int ly);
+/**
+ * Only show the part of the scene inside clip, in scene coordinates. The rest
+ * of the output stays black. Pass NULL to show everything again. Use it for an
+ * output that mirrors another one with a different aspect ratio, so the bars
+ * around the mirrored area don't show what lies next to it.
+ */
+void wlr_scene_output_set_clip(struct wlr_scene_output *scene_output,
+	const struct wlr_box *clip);
 
 struct wlr_scene_output_state_options {
 	struct wlr_scene_timer *timer;
