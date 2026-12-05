@@ -59,7 +59,12 @@ struct wlr_cursor_output_cursor {
 	struct wlr_output_cursor *output_cursor;
 	struct wl_list link;
 
+	// the layout output's destroy signal, or the output's for a mirror
 	struct wl_listener layout_output_destroy;
+
+	// only for outputs added with wlr_cursor_add_mirror_output()
+	bool mirror;
+	double mirror_x, mirror_y;
 
 	// only when using a surface as the cursor image
 	struct wl_listener output_commit;
@@ -270,8 +275,13 @@ static void output_cursor_move(struct wlr_cursor_output_cursor *output_cursor) {
 	struct wlr_cursor *cur = output_cursor->cursor;
 
 	double output_x = cur->x, output_y = cur->y;
-	wlr_output_layout_output_coords(cur->layout,
-		output_cursor->output_cursor->output, &output_x, &output_y);
+	if (output_cursor->mirror) {
+		output_x -= output_cursor->mirror_x;
+		output_y -= output_cursor->mirror_y;
+	} else {
+		wlr_output_layout_output_coords(cur->layout,
+			output_cursor->output_cursor->output, &output_x, &output_y);
+	}
 	wlr_output_cursor_move(output_cursor->output_cursor,
 		output_x, output_y);
 }
@@ -1103,38 +1113,62 @@ static void handle_layout_output_destroy(struct wl_listener *listener,
 	output_cursor_destroy(output_cursor);
 }
 
-static void layout_add(struct wlr_cursor *cursor,
-		struct wlr_output_layout_output *l_output) {
-	struct wlr_cursor_output_cursor *output_cursor;
-	wl_list_for_each(output_cursor, &cursor->output_cursors, link) {
-		if (output_cursor->output_cursor->output == l_output->output) {
-			return; // already added
-		}
-	}
-
-	output_cursor = calloc(1, sizeof(*output_cursor));
+static struct wlr_cursor_output_cursor *output_cursor_create(
+		struct wlr_cursor *cursor, struct wlr_output *output,
+		struct wl_signal *destroy_signal) {
+	struct wlr_cursor_output_cursor *output_cursor =
+		calloc(1, sizeof(*output_cursor));
 	if (output_cursor == NULL) {
 		wlr_log(WLR_ERROR, "Failed to allocate wlr_cursor_output_cursor");
-		return;
+		return NULL;
 	}
 	output_cursor->cursor = cursor;
 
-	output_cursor->output_cursor = wlr_output_cursor_create(l_output->output);
+	output_cursor->output_cursor = wlr_output_cursor_create(output);
 	if (output_cursor->output_cursor == NULL) {
 		wlr_log(WLR_ERROR, "Failed to create wlr_output_cursor");
 		free(output_cursor);
-		return;
+		return NULL;
 	}
 
 	output_cursor->layout_output_destroy.notify = handle_layout_output_destroy;
-	wl_signal_add(&l_output->events.destroy,
-		&output_cursor->layout_output_destroy);
+	wl_signal_add(destroy_signal, &output_cursor->layout_output_destroy);
 
 	wl_list_insert(&cursor->output_cursors, &output_cursor->link);
 
-	wl_signal_add(&output_cursor->output_cursor->output->events.commit,
-		&output_cursor->output_commit);
+	wl_signal_add(&output->events.commit, &output_cursor->output_commit);
 	output_cursor->output_commit.notify = output_cursor_output_handle_output_commit;
+	return output_cursor;
+}
+
+static struct wlr_cursor_output_cursor *find_output_cursor(
+		struct wlr_cursor *cursor, struct wlr_output *output) {
+	struct wlr_cursor_output_cursor *output_cursor;
+	wl_list_for_each(output_cursor, &cursor->output_cursors, link) {
+		if (output_cursor->output_cursor->output == output) {
+			return output_cursor;
+		}
+	}
+	return NULL;
+}
+
+static void layout_add(struct wlr_cursor *cursor,
+		struct wlr_output_layout_output *l_output) {
+	struct wlr_cursor_output_cursor *output_cursor =
+		find_output_cursor(cursor, l_output->output);
+	if (output_cursor != NULL) {
+		if (!output_cursor->mirror) {
+			return; // already added
+		}
+		// the output stops being a mirror once it joins the layout
+		output_cursor_destroy(output_cursor);
+	}
+
+	output_cursor = output_cursor_create(cursor, l_output->output,
+		&l_output->events.destroy);
+	if (output_cursor == NULL) {
+		return;
+	}
 
 	output_cursor_move(output_cursor);
 	cursor_output_cursor_update(output_cursor);
@@ -1184,6 +1218,45 @@ void wlr_cursor_attach_output_layout(struct wlr_cursor *cur,
 	struct wlr_output_layout_output *l_output;
 	wl_list_for_each(l_output, &l->outputs, link) {
 		layout_add(cur, l_output);
+	}
+}
+
+void wlr_cursor_add_mirror_output(struct wlr_cursor *cur,
+		struct wlr_output *output, double lx, double ly) {
+	assert(cur->layout);
+	struct wlr_cursor_output_cursor *output_cursor =
+		find_output_cursor(cur, output);
+	if (output_cursor != NULL && !output_cursor->mirror) {
+		wlr_log(WLR_ERROR, "Output %s is in the cursor layout, not mirroring",
+			output->name);
+		return;
+	}
+
+	if (output_cursor == NULL) {
+		output_cursor = output_cursor_create(cur, output,
+			&output->events.destroy);
+		if (output_cursor == NULL) {
+			return;
+		}
+		output_cursor->mirror = true;
+		output_cursor->mirror_x = lx;
+		output_cursor->mirror_y = ly;
+		output_cursor_move(output_cursor);
+		cursor_output_cursor_update(output_cursor);
+		return;
+	}
+
+	output_cursor->mirror_x = lx;
+	output_cursor->mirror_y = ly;
+	output_cursor_move(output_cursor);
+}
+
+void wlr_cursor_remove_mirror_output(struct wlr_cursor *cur,
+		struct wlr_output *output) {
+	struct wlr_cursor_output_cursor *output_cursor =
+		find_output_cursor(cur, output);
+	if (output_cursor != NULL && output_cursor->mirror) {
+		output_cursor_destroy(output_cursor);
 	}
 }
 

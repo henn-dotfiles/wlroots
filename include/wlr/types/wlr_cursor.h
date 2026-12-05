@@ -214,6 +214,27 @@ void wlr_cursor_attach_output_layout(struct wlr_cursor *cur,
 	struct wlr_output_layout *l);
 
 /**
+ * Shows the cursor on an output that is not in the cursor's layout, for
+ * example an output that mirrors part of the layout. The output shows the
+ * layout from (lx, ly), so the cursor is drawn there at its layout position
+ * minus (lx, ly), in the output's logical coordinates. Calling this again for
+ * the same output moves that origin.
+ *
+ * The cursor can't move onto the mirror output. Mirror outputs are removed when
+ * the output is destroyed, when it is added to the layout, or when the layout
+ * is detached.
+ */
+void wlr_cursor_add_mirror_output(struct wlr_cursor *cur,
+	struct wlr_output *output, double lx, double ly);
+
+/**
+ * Stops showing the cursor on a mirror output added with
+ * wlr_cursor_add_mirror_output(). Does nothing for other outputs.
+ */
+void wlr_cursor_remove_mirror_output(struct wlr_cursor *cur,
+	struct wlr_output *output);
+
+/**
  * Attaches this cursor to the given output, which must be among the outputs in
  * the current output_layout for this cursor. This call is invalid for a cursor
  * without an associated output layout.
