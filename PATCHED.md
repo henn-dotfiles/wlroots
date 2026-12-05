@@ -11,6 +11,7 @@ master.
 | `henn/headless-fixed-modes` | Headless outputs accept fixed modes; output management announces added modes |
 | `henn/cursor-mirror` | `wlr_cursor_add_mirror_output()`: draw the cursor on an output outside the layout |
 | `henn/scene-passive-output` | `wlr_scene_output_set_passive()`: a scene output that renders but isn't a surface's output |
+| `henn/scene-output-clip` | `wlr_scene_output_set_clip()`: a scene output shows only a box of the scene, black elsewhere |
 
 `henn/output-mgmt-custom-mode` (send a custom mode to clients when a
 mode-less head is enabled) was dropped: upstream merged the same change as
@@ -60,6 +61,18 @@ primary output, no frame done.
 
 The change is in `types/scene/wlr_scene.c`, with a test in
 `test/test_scene_passive.c`.
+
+## henn/scene-output-clip
+
+A mirror of an output with another aspect ratio has bars around the mirrored
+area. Without a clip, the bars show whatever lies next to that area, such
+as windows hanging off the mirrored output, even while the session is
+locked. `wlr_scene_output_set_clip()` limits a scene output to a box: nodes
+outside it are skipped, clipped parts of a node don't cull the black
+background, and direct scanout is off while a clip is set.
+
+The change is in `types/scene/wlr_scene.c`, with a pixel test in
+`test/test_scene_clip.c`.
 
 This tree is used with the [henn-dotfiles/labwc](https://github.com/henn-dotfiles/labwc)
 fork (labwc master, branch `henn/wlroots-0.21`).
