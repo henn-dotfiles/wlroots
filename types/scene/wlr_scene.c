@@ -507,6 +507,9 @@ static void update_node_update_outputs(struct wlr_scene_node *node,
 		pixman_region32_t visible;
 		pixman_region32_init(&visible);
 		wl_list_for_each(scene_output, outputs, link) {
+			if (scene_output->passive) {
+				continue;
+			}
 			int width, height;
 			wlr_output_effective_resolution(scene_output->output, &width, &height);
 			pixman_region32_union_rect(&visible, &visible,
@@ -523,7 +526,7 @@ static void update_node_update_outputs(struct wlr_scene_node *node,
 		// to have a reasonable value. Otherwise, they may get a value that's in
 		// the middle of a calculation.
 		wl_list_for_each(scene_output, outputs, link) {
-			if (scene_output == ignore) {
+			if (scene_output == ignore || scene_output->passive) {
 				continue;
 			}
 
@@ -1956,6 +1959,16 @@ void wlr_scene_output_set_position(struct wlr_scene_output *scene_output,
 	scene_output->x = lx;
 	scene_output->y = ly;
 
+	scene_output_update_geometry(scene_output, false);
+}
+
+void wlr_scene_output_set_passive(struct wlr_scene_output *scene_output,
+		bool passive) {
+	if (scene_output->passive == passive) {
+		return;
+	}
+
+	scene_output->passive = passive;
 	scene_output_update_geometry(scene_output, false);
 }
 
